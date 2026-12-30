@@ -19,6 +19,11 @@ on:
         required: true
         type: boolean
         default: false
+      only:
+        description: Build only the platforms that start with this, such as windows
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -28,18 +33,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          matrix="$(jq -cn --arg only "$ONLY" '[
+            {os: "ubuntu-latest", platform: "linux-x86_64"},
+            {os: "ubuntu-24.04-arm", platform: "linux-aarch64"},
+            {os: "macos-latest", platform: "macos-aarch64"},
+            {os: "macos-15-intel", platform: "macos-x86_64"},
+            {os: "windows-latest", platform: "windows-x86_64"},
+            {os: "windows-11-arm", platform: "windows-aarch64"}
+          ] | {include: map(select(.platform | startswith($only)))}')"
+          echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
+
   build:
+    needs: plan
     name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, platform: linux-x86_64 }
-          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
-          - { os: macos-latest, platform: macos-aarch64 }
-          - { os: macos-15-intel, platform: macos-x86_64 }
-          - { os: windows-latest, platform: windows-x86_64 }
-          - { os: windows-11-arm, platform: windows-aarch64 }
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults:
@@ -90,10 +108,8 @@ jobs:
           if [ "${{ matrix.platform }}" = linux-x86_64 ]; then
             cp LICENSE scripts/install.sh "$out/"
             python3 scripts/release.py notes >"$out/notes.md"
-            "$program" version | head -1 | awk '{print $2}' >"$out/version"
-          else
-            "$program" version
           fi
+          "$program" version | head -1 | awk '{print $2}' | tr -d '\r' >"$out/version"
       - name: Encrypt the log
         if: failure()
         env:
@@ -137,15 +153,28 @@ jobs:
         run: |
           cd out
           version="$(cat version)"
-          notes="$RUNNER_TEMP/notes.md"
-          mv notes.md "$notes"
-          printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
           rm version
+          chmod 755 palacio-*
+          # A release that exists gets these files added, and its checksums merged.
+          if draft_now="$(gh release view "v$version" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null)"; then
+            if [ "$draft_now" = false ] && [ "$PUBLISH" != true ]; then
+              echo "v$version is published: set publish to add files to it"
+              exit 1
+            fi
+            rm -f notes.md
+            gh release download "v$version" --repo "$REPO" -p SHA256SUMS -O "$RUNNER_TEMP/old"
+            sha256sum -- * >"$RUNNER_TEMP/new"
+            awk 'NR == FNR { seen[$2] = 1; print; next } !seen[$2]' "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" >SHA256SUMS
+            gh release upload "v$version" --repo "$REPO" --clobber ./*
+            exit 0
+          fi
           if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ]; then
             echo "publish only from the tag v$version"
             exit 1
           fi
-          chmod 755 palacio-linux-* palacio-macos-*
+          notes="$RUNNER_TEMP/notes.md"
+          mv notes.md "$notes"
+          printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
           sha256sum -- * >SHA256SUMS
           draft=--draft
           [ "$PUBLISH" = true ] && draft=--latest
