@@ -1,0 +1,128 @@
+# Builds Palacio from the private source and puts the Linux binaries on a release of this
+# public repository. The copy that runs is .github/workflows/release.yml in
+# palacioagents/palacio; change it in the source repository first.
+#
+# Public logs are readable by anyone, so the build writes to a file. A failed build keeps
+# that file as an artifact, encrypted with BUILD_LOG_PASSPHRASE.
+name: Release
+run-name: Release ${{ inputs.ref }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag, branch or commit of the source repository
+        required: true
+        type: string
+      publish:
+        description: Publish the release; otherwise it stays a draft only you can see
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Check out the source
+        env:
+          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          REF: ${{ inputs.ref }}
+        run: |
+          [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "not a ref"; exit 1; }
+          umask 077
+          key="$RUNNER_TEMP/key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SOURCE_DEPLOY_KEY" >"$key"
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >"$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git clone --quiet --no-checkout git@github.com:ArkhiMuttaqina/palacio.git source
+          git -C source checkout --quiet --detach "origin/$REF" 2>/dev/null ||
+            git -C source checkout --quiet --detach "$REF" 2>/dev/null ||
+            { echo "no such ref"; exit 1; }
+      - name: Build
+        working-directory: source
+        run: |
+          {
+            rustup toolchain install stable --profile minimal &&
+              rustup default stable &&
+              scripts/build-release.sh -j 4
+          } >"$RUNNER_TEMP/build.log" 2>&1 || { echo "the build failed"; exit 1; }
+          out="$GITHUB_WORKSPACE/out"
+          mkdir "$out"
+          cp target/release/palacio "$out/palacio-linux-${{ matrix.arch }}"
+          cp target/release/THIRD_PARTY_NOTICES.txt "$out/THIRD_PARTY_NOTICES-${{ matrix.arch }}.txt"
+          cp LICENSE scripts/install.sh "$out/"
+          "$out/palacio-linux-${{ matrix.arch }}" version | head -1 | awk '{print $2}' >"$out/version-${{ matrix.arch }}"
+      - name: Encrypt the log
+        if: failure()
+        env:
+          PASSPHRASE: ${{ secrets.BUILD_LOG_PASSPHRASE }}
+        run: |
+          [ -n "$PASSPHRASE" ] && [ -f "$RUNNER_TEMP/build.log" ] || exit 0
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --symmetric \
+            --cipher-algo AES256 --output build.log.gpg "$RUNNER_TEMP/build.log" 3<<<"$PASSPHRASE"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure()
+        with:
+          name: log-${{ matrix.arch }}
+          path: build.log.gpg
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: files-${{ matrix.arch }}
+          path: out
+          retention-days: 1
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: files-*
+          merge-multiple: true
+          path: out
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PUBLISH: ${{ inputs.publish }}
+          REF: ${{ inputs.ref }}
+        run: |
+          cd out
+          version="$(cat version-x86_64)"
+          rm version-*
+          if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ]; then
+            echo "publish only from the tag v$version"
+            exit 1
+          fi
+          chmod 755 palacio-linux-*
+          sha256sum -- * >SHA256SUMS
+          draft=--draft
+          [ "$PUBLISH" = true ] && draft=--latest
+          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version" \
+            --notes "Linux x86_64 and arm64. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12)." ./*
