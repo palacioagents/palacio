@@ -1,5 +1,5 @@
-# Builds Palacio from the private source and puts the Linux binaries on a release of this
-# public repository. The copy that runs is .github/workflows/release.yml in
+# Builds Palacio from the private source and puts the binaries on a release of this public
+# repository. The copy that runs is .github/workflows/release.yml in
 # palacioagents/palacio; change it in the source repository first.
 #
 # Public logs are readable by anyone, so the build writes to a file. A failed build keeps
@@ -29,16 +29,22 @@ concurrency:
 
 jobs:
   build:
-    name: ${{ matrix.arch }}
+    name: ${{ matrix.platform }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            arch: x86_64
-          - os: ubuntu-24.04-arm
-            arch: aarch64
+          - { os: ubuntu-latest, platform: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+          - { os: macos-latest, platform: macos-aarch64 }
+          - { os: macos-15-intel, platform: macos-x86_64 }
+          - { os: windows-latest, platform: windows-x86_64 }
+          - { os: windows-11-arm, platform: windows-aarch64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -51,11 +57,16 @@ jobs:
         run: |
           [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || { echo "not a ref"; exit 1; }
           umask 077
-          key="$RUNNER_TEMP/key"
+          temp="$RUNNER_TEMP"
+          # Git Bash needs its own spelling of the path in GIT_SSH_COMMAND.
+          command -v cygpath >/dev/null && temp="$(cygpath -u "$temp")"
+          key="$temp/key"
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$SOURCE_DEPLOY_KEY" >"$key"
-          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >"$RUNNER_TEMP/known_hosts"
-          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >"$temp/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$temp/known_hosts"
+          # The scripts are bash: Windows must not give them CRLF line ends.
+          git config --global core.autocrlf false
           git clone --quiet --no-checkout git@github.com:ArkhiMuttaqina/palacio.git source
           git -C source checkout --quiet --detach "origin/$REF" 2>/dev/null ||
             git -C source checkout --quiet --detach "$REF" 2>/dev/null ||
@@ -70,11 +81,19 @@ jobs:
           } >"$RUNNER_TEMP/build.log" 2>&1 || { echo "the build failed"; exit 1; }
           out="$GITHUB_WORKSPACE/out"
           mkdir "$out"
-          cp target/release/palacio "$out/palacio-linux-${{ matrix.arch }}"
-          cp target/release/THIRD_PARTY_NOTICES.txt "$out/THIRD_PARTY_NOTICES-${{ matrix.arch }}.txt"
-          cp LICENSE scripts/install.sh "$out/"
-          python3 scripts/release.py notes >"$out/notes.md"
-          "$out/palacio-linux-${{ matrix.arch }}" version | head -1 | awk '{print $2}' >"$out/version-${{ matrix.arch }}"
+          exe=""
+          [ "$RUNNER_OS" = Windows ] && exe=.exe
+          program="$out/palacio-${{ matrix.platform }}$exe"
+          cp "target/release/palacio$exe" "$program"
+          cp target/release/THIRD_PARTY_NOTICES.txt "$out/THIRD_PARTY_NOTICES-${{ matrix.platform }}.txt"
+          # The same in every build, so one platform brings them.
+          if [ "${{ matrix.platform }}" = linux-x86_64 ]; then
+            cp LICENSE scripts/install.sh "$out/"
+            python3 scripts/release.py notes >"$out/notes.md"
+            "$program" version | head -1 | awk '{print $2}' >"$out/version"
+          else
+            "$program" version
+          fi
       - name: Encrypt the log
         if: failure()
         env:
@@ -86,18 +105,20 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
         with:
-          name: log-${{ matrix.arch }}
+          name: log-${{ matrix.platform }}
           path: build.log.gpg
           if-no-files-found: ignore
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: files-${{ matrix.arch }}
+          name: files-${{ matrix.platform }}
           path: out
           retention-days: 1
           if-no-files-found: error
 
   release:
     needs: build
+    # A platform that fails leaves a draft without its file; look before publishing.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -115,18 +136,18 @@ jobs:
           REF: ${{ inputs.ref }}
         run: |
           cd out
-          version="$(cat version-x86_64)"
+          version="$(cat version)"
           notes="$RUNNER_TEMP/notes.md"
           mv notes.md "$notes"
-          printf '\nLinux x86_64 and arm64. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12).\n' >>"$notes"
-          rm version-*
+          printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
+          rm version
           if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ]; then
             echo "publish only from the tag v$version"
             exit 1
           fi
-          chmod 755 palacio-linux-*
+          chmod 755 palacio-linux-* palacio-macos-*
           sha256sum -- * >SHA256SUMS
           draft=--draft
           [ "$PUBLISH" = true ] && draft=--latest
-          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version" \
+          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version (Early Access BETA)" \
             --notes-file "$notes" ./*
