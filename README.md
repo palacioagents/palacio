@@ -90,7 +90,7 @@ The script downloads the latest release, checks it against `SHA256SUMS` and runs
 | --- | --- | --- |
 | Linux (glibc 2.35 or newer: Ubuntu 22.04, Debian 12) | `palacio-linux-x86_64` | `palacio-linux-aarch64` |
 | macOS | `palacio-macos-x86_64` | `palacio-macos-aarch64` |
-| Windows | coming soon | coming soon |
+| Windows (experimental) | `palacio-windows-x86_64.exe` | `palacio-windows-aarch64.exe` |
 
 To do it by hand, take your file and `SHA256SUMS` from the [releases](https://github.com/palacioagents/palacio/releases):
 
@@ -101,6 +101,10 @@ chmod +x palacio-linux-x86_64
 ```
 
 Agents run their commands in `bash`. A sandbox on Linux also needs bubblewrap or Docker.
+
+### Windows (experimental)
+
+The Windows programs have no installer and are not tested yet. They are not signed, so Windows warns before it runs them. Start Palacio with `palacio-windows-x86_64.exe serve`, then run `palacio-windows-x86_64.exe onboard` in a second window.
 
 ## Questions
 
