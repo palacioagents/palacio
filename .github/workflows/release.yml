@@ -73,6 +73,7 @@ jobs:
           cp target/release/palacio "$out/palacio-linux-${{ matrix.arch }}"
           cp target/release/THIRD_PARTY_NOTICES.txt "$out/THIRD_PARTY_NOTICES-${{ matrix.arch }}.txt"
           cp LICENSE scripts/install.sh "$out/"
+          python3 scripts/release.py notes >"$out/notes.md"
           "$out/palacio-linux-${{ matrix.arch }}" version | head -1 | awk '{print $2}' >"$out/version-${{ matrix.arch }}"
       - name: Encrypt the log
         if: failure()
@@ -115,6 +116,9 @@ jobs:
         run: |
           cd out
           version="$(cat version-x86_64)"
+          notes="$RUNNER_TEMP/notes.md"
+          mv notes.md "$notes"
+          printf '\nLinux x86_64 and arm64. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12).\n' >>"$notes"
           rm version-*
           if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ]; then
             echo "publish only from the tag v$version"
@@ -125,4 +129,4 @@ jobs:
           draft=--draft
           [ "$PUBLISH" = true ] && draft=--latest
           gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version" \
-            --notes "Linux x86_64 and arm64. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12)." ./*
+            --notes-file "$notes" ./*
