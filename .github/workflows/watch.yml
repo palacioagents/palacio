@@ -1,9 +1,9 @@
-# Releases a new version of the private source by itself. The copy that runs is
+# Releases a new tag of the private source by itself. The copy that runs is
 # .github/workflows/watch.yml in palacioagents/palacio; change it in the source repository first.
 #
-# A higher version on the source's main is released. Once: after a release or a Release run
-# for it exists, a failure is left for a person to look at.
-name: Watch for a new version
+# It only reads the source's tag names. A tag is released once: after a release or a Release
+# run for it exists, a failure is left for a person to look at.
+name: Watch for tags
 
 on:
   schedule:
@@ -22,7 +22,7 @@ jobs:
   watch:
     runs-on: ubuntu-latest
     steps:
-      - name: Start the release of a new version
+      - name: Start the release of a new tag
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -34,28 +34,23 @@ jobs:
           printf '%s\n' "$SOURCE_DEPLOY_KEY" >"$key"
           echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >"$RUNNER_TEMP/known_hosts"
           export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
-          src="$RUNNER_TEMP/source"
-          git clone --quiet --depth 1 --branch main "${SOURCE:-git@github.com:ArkhiMuttaqina/palacio.git}" "$src"
-          rm -f "$key"
-          commit="$(git -C "$src" rev-parse HEAD)"
-          version="$(sed -n '/^\[workspace\.package\]/,/^\[package/ s/^version *= *"\([0-9]*\.[0-9]*\.[0-9]*\)"$/\1/p' "$src/Cargo.toml" | head -1)"
-          [ -n "$version" ] || { echo "no release version on main"; exit 0; }
-          new="v$version"
+          tags="$(git ls-remote --tags --refs git@github.com:ArkhiMuttaqina/palacio.git)"
+          # Only vX.Y.Z: a pre-release tag is not released by itself.
+          newest="$(sed -n 's|.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' <<<"$tags" | sort -V | tail -1)"
+          [ -n "$newest" ] || { echo "no release tag"; exit 0; }
           latest="$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null || true)"
-          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$new" | sort -V | tail -1)" = "$latest" ]; then
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$newest" | sort -V | tail -1)" = "$latest" ]; then
             echo "nothing newer than $latest"
             exit 0
           fi
-          if gh release view "$new" --repo "$REPO" >/dev/null 2>&1; then
-            echo "$new has a release already"
+          if gh release view "$newest" --repo "$REPO" >/dev/null 2>&1; then
+            echo "$newest has a release already"
             exit 0
           fi
           runs="$(gh run list --repo "$REPO" --workflow release.yml --limit 100 --json displayTitle -q '.[].displayTitle')"
-          if grep -qxF "Release $new" <<<"$runs"; then
-            echo "$new was tried already: see the Release runs"
+          if grep -qxF "Release $newest" <<<"$runs"; then
+            echo "$newest was tried already: see the Release runs"
             exit 0
           fi
-          # Version files that disagree, or a changelog that is still a draft, are not released.
-          (cd "$src" && env -u GH_TOKEN -u SOURCE_DEPLOY_KEY python3 scripts/release.py check)
-          gh workflow run release.yml --repo "$REPO" -f ref="$commit" -f version="$new" -f publish=true
-          echo "started the release of $new at $commit"
+          gh workflow run release.yml --repo "$REPO" -f ref="$newest" -f publish=true
+          echo "started the release of $newest"

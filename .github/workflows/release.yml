@@ -5,7 +5,7 @@
 # Public logs are readable by anyone, so the build writes to a file. A failed build keeps
 # that file as an artifact, encrypted with BUILD_LOG_PASSPHRASE.
 name: Release
-run-name: Release ${{ inputs.version || inputs.ref }}
+run-name: Release ${{ inputs.ref }}
 
 on:
   workflow_dispatch:
@@ -14,11 +14,6 @@ on:
         description: Tag, branch or commit of the source repository
         required: true
         type: string
-      version:
-        description: Set by the watcher, to publish this version from a commit instead of its tag
-        required: false
-        type: string
-        default: ""
       publish:
         description: Publish the release; otherwise it stays a draft only you can see
         required: true
@@ -158,7 +153,6 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           REF: ${{ inputs.ref }}
           BUILT: ${{ needs.build.result }}
-          ASKED: ${{ inputs.version }}
           SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           cd out
@@ -204,17 +198,17 @@ jobs:
             gh release upload "v$version" --repo "$REPO" --clobber ./*
             exit 0
           fi
-          if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ] && [ "$ASKED" != "v$version" ]; then
+          if [ "$PUBLISH" = true ] && [ "$REF" != "v$version" ]; then
             echo "publish only from the tag v$version"
             exit 1
           fi
           notes="$RUNNER_TEMP/notes.md"
           mv notes.md "$notes"
-          printf '\nLinux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
+          printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
           sha256sum -- * >SHA256SUMS
           sign
           draft=--draft
           # A platform that failed leaves the release a draft, for a person to look at.
           [ "$PUBLISH" = true ] && [ "$BUILT" = success ] && draft=--latest
-          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version" \
+          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version (Early Access BETA)" \
             --notes-file "$notes" ./*
