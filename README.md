@@ -168,9 +168,9 @@ palacio update --check  # only look
 palacio update --yes    # install without asking
 ```
 
-`palacio update` and the **Install** button in the app come with v1.12.0. They install only a release signed by the publisher: Palacio tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
+`palacio update` comes with v1.12.1, and the **Install** button in the app with v1.12.0. Both install only a release signed by the publisher: Palacio tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
 
-On v1.11.1 and older, run the install command again. It backs up the database first and keeps your data.
+On older versions, run the install command again. It backs up the database first and keeps your data.
 
 ## Commands
 
@@ -276,7 +276,8 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
-| **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app and terminal |
+| **v1.12.1** | 2026-12-31 | `palacio update` installs new releases from the terminal |
+| **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
 | v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
