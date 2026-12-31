@@ -76,7 +76,19 @@ Palacio is one Rust program: the app, the server and **Mozo**, its own agent eng
 
 | To start Palacio | For most Mozo agents to get going | Memory while it waits |
 | :---: | :---: | :---: |
-| **26 ms** | **1 to 3 s** | **50 MB** |
+| **26 ms** | **1 to 3 s** | **40 MB** |
+
+### Memory
+
+| Palacio's process, with Mozo and no other agent CLI | Resident memory |
+| --- | ---: |
+| Just started | 20 MB |
+| Set up and waiting | 40 MB |
+| One Mozo agent working | 44 MB |
+| Four Mozo agents at once | 46 MB |
+| After they finish | 47 MB |
+
+Measured on Linux x86_64 with v1.11.1. The four agents held short conversations with a stand-in model on the same computer; long ones use more. Commands the agents run, a browser and a search engine are separate programs and are not counted.
 
 Mozo runs on any provider that speaks the OpenAI format, including one you host. Claude Code, Codex, Antigravity, OpenCode and Hermes can join the same team and share its tasks, chats and handoffs.
 
