@@ -1,0 +1,56 @@
+# Releases a new tag of the private source by itself. The copy that runs is
+# .github/workflows/watch.yml in palacioagents/palacio; change it in the source repository first.
+#
+# It only reads the source's tag names. A tag is released once: after a release or a Release
+# run for it exists, a failure is left for a person to look at.
+name: Watch for tags
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start the release of a new tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SOURCE_DEPLOY_KEY: ${{ secrets.SOURCE_DEPLOY_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SOURCE_DEPLOY_KEY" >"$key"
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >"$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          tags="$(git ls-remote --tags --refs git@github.com:ArkhiMuttaqina/palacio.git)"
+          # Only vX.Y.Z: a pre-release tag is not released by itself.
+          newest="$(sed -n 's|.*refs/tags/\(v[0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' <<<"$tags" | sort -V | tail -1)"
+          [ -n "$newest" ] || { echo "no release tag"; exit 0; }
+          latest="$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null || true)"
+          if [ -n "$latest" ] && [ "$(printf '%s\n%s\n' "$latest" "$newest" | sort -V | tail -1)" = "$latest" ]; then
+            echo "nothing newer than $latest"
+            exit 0
+          fi
+          if gh release view "$newest" --repo "$REPO" >/dev/null 2>&1; then
+            echo "$newest has a release already"
+            exit 0
+          fi
+          runs="$(gh run list --repo "$REPO" --workflow release.yml --limit 100 --json displayTitle -q '.[].displayTitle')"
+          if grep -qxF "Release $newest" <<<"$runs"; then
+            echo "$newest was tried already: see the Release runs"
+            exit 0
+          fi
+          gh workflow run release.yml --repo "$REPO" -f ref="$newest" -f publish=true
+          echo "started the release of $newest"
