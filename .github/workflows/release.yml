@@ -108,6 +108,8 @@ jobs:
           if [ "${{ matrix.platform }}" = linux-x86_64 ]; then
             cp LICENSE scripts/install.sh "$out/"
             python3 scripts/release.py notes >"$out/notes.md"
+            # A ref from before releases were signed has none.
+            if [ -f crates/core/release-key.pub ]; then cp crates/core/release-key.pub "$out/release-key"; fi
           fi
           "$program" version | head -1 | awk '{print $2}' | tr -d '\r' >"$out/version"
       - name: Encrypt the log
@@ -150,10 +152,31 @@ jobs:
           REPO: ${{ github.repository }}
           PUBLISH: ${{ inputs.publish }}
           REF: ${{ inputs.ref }}
+          SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
           cd out
           version="$(cat version)"
           rm version
+          # The public key the programs were built with; installed copies take only what it signed.
+          trusted=""
+          if [ -f release-key ]; then
+            trusted="$(tr -d '[:space:]' <release-key)"
+            rm release-key
+          fi
+          key="$RUNNER_TEMP/signing.pem"
+          trap 'rm -f "$key"' EXIT
+          if [ -n "$SIGNING_KEY" ]; then
+            (umask 077; printf '%s\n' "$SIGNING_KEY" >"$key")
+          fi
+          if [ -n "$trusted" ]; then
+            [ -s "$key" ] || { echo "the source has a release key: set RELEASE_SIGNING_KEY"; exit 1; }
+            ours="$(openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n')"
+            [ "$ours" = "$trusted" ] || { echo "RELEASE_SIGNING_KEY does not match the source's release key"; exit 1; }
+          fi
+          sign() {
+            [ -s "$key" ] || return 0
+            openssl pkeyutl -sign -rawin -inkey "$key" -in SHA256SUMS -out SHA256SUMS.sig
+          }
           chmod 755 palacio-*
           # A release that exists gets these files added, and its checksums merged.
           if draft_now="$(gh release view "v$version" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null)"; then
@@ -162,9 +185,15 @@ jobs:
               exit 1
             fi
             rm -f notes.md
+            # New checksums with an old signature would stop every install of this release.
+            if [ ! -s "$key" ] && gh release view "v$version" --repo "$REPO" --json assets -q '.assets[].name' | grep -qx SHA256SUMS.sig; then
+              echo "v$version is signed: set RELEASE_SIGNING_KEY"
+              exit 1
+            fi
             gh release download "v$version" --repo "$REPO" -p SHA256SUMS -O "$RUNNER_TEMP/old"
             sha256sum -- * >"$RUNNER_TEMP/new"
             awk 'NR == FNR { seen[$2] = 1; print; next } !seen[$2]' "$RUNNER_TEMP/new" "$RUNNER_TEMP/old" >SHA256SUMS
+            sign
             gh release upload "v$version" --repo "$REPO" --clobber ./*
             exit 0
           fi
@@ -176,6 +205,7 @@ jobs:
           mv notes.md "$notes"
           printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
           sha256sum -- * >SHA256SUMS
+          sign
           draft=--draft
           [ "$PUBLISH" = true ] && draft=--latest
           gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version (Early Access BETA)" \
