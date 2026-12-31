@@ -4,10 +4,7 @@
 
 <p align="center"><strong>Your own team of AI agents, at home on your own computer.</strong><br>Ask once. Follow along. Make the call.</p>
 
-<p align="center"><a href="https://palacioagents.work/">Try the demos</a> · <a href="#what-it-does">Features</a> · <a href="#install">Install</a> · <a href="#questions">Questions</a> · <a href="#releases">Releases</a> · <a href="LICENSE">License</a></p>
-
-> [!IMPORTANT]
-> **Early Access BETA.** You can install and use Palacio today, but things may change or break between versions. Keep backups, and report problems in [Issues](https://github.com/palacioagents/palacio/issues).
+<p align="center"><a href="https://palacioagents.work/">Try the demos</a> · <a href="#what-it-does">Features</a> · <a href="#install">Install</a> · <a href="#update">Update</a> · <a href="#commands">Commands</a> · <a href="#questions">Questions</a> · <a href="#releases">Releases</a> · <a href="LICENSE">License</a></p>
 
 ```bash
 curl -fsSL https://palacioagents.work/install.sh | sh
@@ -78,21 +75,49 @@ Mozo runs on any provider that speaks the OpenAI format, including one you host.
 
 ## Install
 
+### Requirements
+
+- Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12) or macOS, on x86_64 or arm64
+- `bash`, which agents run their commands in
+- A browser, on this computer or another one
+- An OpenAI-compatible AI provider (`https://`, or `http://` on the same computer) and its API key
+- Only for a sandbox or container limit: bubblewrap (Linux) or Docker. Memory and process limits outside a container need a systemd user session
+
+There is no database server, Node.js or Python to set up. The database is SQLite and the web app is inside the program.
+
 ### Linux and macOS
 
 ```bash
 curl -fsSL https://palacioagents.work/install.sh | sh
 ```
 
-The script downloads the latest release, checks it against `SHA256SUMS` and runs `palacio install`, which asks before it changes anything and ends with the link that creates your account. `palacio onboard` prints a new link; it works once, for 20 minutes. `palacio uninstall` removes Palacio and keeps your data. Running the command again updates it.
+The script downloads the latest release, checks it against `SHA256SUMS` and runs `palacio install`. That asks which port to use (only when 3210 is taken) and who should reach it, and writes nothing until you say yes. It puts the program in `~/.local/bin/palacio`, keeps your data in `~/.palacio`, adds a service (systemd user unit on Linux, LaunchAgent on macOS), starts it and prints the link that creates your account.
+
+To pass options through the script:
+
+```bash
+curl -fsSL https://palacioagents.work/install.sh | sh -s -- --port 4000 --external-url https://palacio.example.com
+```
+
+| Option | What it does |
+| --- | --- |
+| `--yes` | Accepts the license and asks nothing |
+| `--port <port>` | The port to listen on. Default: 3210, or a free one |
+| `--external-url <url>` | The public HTTPS address, when a proxy or domain sits in front |
+| `--no-service` | No service file |
+| `--no-start` | Writes the service file without starting it |
+
+On a server you reach over SSH, run `loginctl enable-linger $USER` once, so the service keeps running after you log out.
+
+### By hand
+
+Take your file and `SHA256SUMS` from the [releases](https://github.com/palacioagents/palacio/releases):
 
 | | x86_64 | arm64 |
 | --- | --- | --- |
-| Linux (glibc 2.35 or newer: Ubuntu 22.04, Debian 12) | `palacio-linux-x86_64` | `palacio-linux-aarch64` |
+| Linux | `palacio-linux-x86_64` | `palacio-linux-aarch64` |
 | macOS | `palacio-macos-x86_64` | `palacio-macos-aarch64` |
 | Windows (experimental) | `palacio-windows-x86_64.exe` | `palacio-windows-aarch64.exe` |
-
-To do it by hand, take your file and `SHA256SUMS` from the [releases](https://github.com/palacioagents/palacio/releases):
 
 ```bash
 sha256sum -c --ignore-missing SHA256SUMS   # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
@@ -100,11 +125,116 @@ chmod +x palacio-linux-x86_64
 ./palacio-linux-x86_64 install
 ```
 
-Agents run their commands in `bash`. A sandbox on Linux also needs bubblewrap or Docker.
-
 ### Windows (experimental)
 
 The Windows programs have no installer and are not tested yet. They are not signed, so Windows warns before it runs them. Start Palacio with `palacio-windows-x86_64.exe serve`, then run `palacio-windows-x86_64.exe onboard` in a second window.
+
+## First run
+
+The installer ends with a setup link. It works once, for 20 minutes; `palacio onboard` prints a new one. The setup has four steps: your administrator account (password of 10 to 512 characters), a scan for agent command-line tools already on the computer, your AI provider, and your first agents.
+
+Without a browser:
+
+```bash
+read -rsp 'Administrator password: ' PALACIO_PASSWORD; export PALACIO_PASSWORD; echo
+palacio onboard --complete --email you@example.com --instance-name Palacio
+unset PALACIO_PASSWORD
+```
+
+## Update
+
+```bash
+palacio update          # show what the newest release changes, ask, install it
+palacio update --check  # only look
+palacio update --yes    # install without asking
+```
+
+`palacio update` comes with v1.12.0, the next release, together with an **Install** button in the app. It installs only a release signed by the publisher: it tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
+
+On v1.11.1, run the install command again. It backs up the database first and keeps your data.
+
+## Commands
+
+`palacio --help` and `palacio <command> --help` list every flag.
+
+| Command | What it does |
+| --- | --- |
+| `palacio serve` | Run the server in the foreground (`--bind`, `--database`) |
+| `palacio doctor` | Check health, version, database, setup and your session |
+| `palacio status` | Public health status |
+| `palacio version` | The installed version |
+| `palacio backup --dest <file>` | Back up the database while Palacio runs |
+| `palacio browser install` | Download the headless browser agents use |
+| `palacio search install` | Install SearXNG, a search provider you host yourself |
+| `palacio mcp install` | Give the agent tools on this computer Palacio's tools |
+| `palacio license --third-party` | List the software inside Palacio |
+| `palacio uninstall` | Remove the program and service. Your data stays |
+
+You can also run Palacio from the terminal. Sign in once with `palacio auth login --email you@example.com`; JSON commands take `--data '<json>'`, `--data @file.json` or `--data -`.
+
+```bash
+palacio agents list
+palacio tasks create --data @task.json
+palacio runs start <agent-id> --data '{"prompt":"Inspect the repository"}'
+palacio approvals list
+palacio approvals decide <approval-id> --data '{"status":"approved"}'
+palacio inbox --view mine
+palacio audit
+```
+
+`agents`, `tasks`, `runs`, `approvals`, `providers`, `routines`, `recovery`, `secrets`, `inbox`, `decisions` and `audit` each have their own `--help`.
+
+## Files and settings
+
+| Path | What it holds |
+| --- | --- |
+| `~/.local/bin/palacio` | The program |
+| `~/.palacio/palacio.db` | Your chats, tasks, agents and settings |
+| `~/.palacio/config.toml` | `port`, `external_url`, `also_listen` |
+| `~/.palacio/session.cookie` | The command line's sign-in. Keep it private |
+
+| Environment variable | Flag |
+| --- | --- |
+| `PALACIO_CONFIG` | `--config` |
+| `PALACIO_DB` | `--db` |
+| `PALACIO_URL` | `--url`, the server the command line talks to |
+| `PALACIO_SESSION_FILE` | `--session-file` |
+| `PALACIO_EXTERNAL_URL` | The public address. Wins over `external_url` |
+
+Logs: `journalctl --user -u palacio` on Linux, `~/.palacio/palacio.log` on macOS.
+
+## Open it from your phone or another computer
+
+Palacio listens on `127.0.0.1` only. Keep it there, put something that speaks HTTPS in front, and tell Palacio the address people use (`--external-url` at install, or `external_url` in `config.toml`).
+
+With [Tailscale](https://tailscale.com), no domain needed:
+
+```bash
+tailscale serve --bg 3210
+```
+
+With a domain and Caddy:
+
+```
+palacio.example.com {
+    reverse_proxy 127.0.0.1:3210
+}
+```
+
+With nginx, pass the Host header through and turn off buffering for `/api/events`. The installer can write the site file for you: it shows it before asking for `sudo`, tests it with `nginx -t` and leaves your other sites alone.
+
+Over HTTPS the app installs on your phone: **Install app** in the account menu, or Share, then *Add to Home Screen*, on iPhone and iPad.
+
+> [!WARNING]
+> Agents can run commands on the computer. Treat the Palacio password like shell access, and put a second lock (a VPN, or sign-in at the proxy) in front of a public domain.
+
+## Security
+
+- One administrator, with the password hashed by Argon2id
+- Each run gets its own short-lived token for Palacio's tools
+- Secrets are write-only: you can replace one, not read it back, and it is redacted from logs
+- An audit log records what was changed
+- Files, network, keys and time are limited per agent
 
 ## Questions
 
@@ -118,11 +248,6 @@ Palacio runs on your computer and keeps your chats, tasks and files there. What 
 They can run commands, change files and use the network, so mistakes are possible. You decide what each agent can reach, what needs your approval and how much it may spend. Start with the Workspace preset and keep backups.
 </details>
 
-<details><summary><strong>What does Early Access BETA mean?</strong></summary><br>
-
-You can install it and use it today, but things may change or break between versions. Keep backups of your work.
-</details>
-
 <details><summary><strong>Is it open source?</strong></summary><br>
 
 No. Palacio is closed source. The license covers one person, including paid work you do yourself. A company or organization needs a separate written agreement. See [LICENSE](LICENSE).
@@ -132,7 +257,7 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
-| **v1.11.1** | 2026-12-31 | Early Access BETA: the first public download |
+| **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
 | v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
 | v1.9.0 | 2026-12-30 | Web search with Brave, Tavily, Serper or Exa |
