@@ -42,7 +42,7 @@ When your browser is out of reach, Palacio can run one of its own. Sign in to yo
 
 ### Apps your agents build
 
-Ask for a small tool and an agent builds it with its own page, actions and database. It stays a draft until you publish it, and it opens from the Library. The page runs in a sandbox and cannot reach Palacio; publish only apps you trust.
+Ask for a small tool and an agent builds it with its own page, actions and database. It stays a draft until you publish it, and it opens from the Library. Switch an action on and agents and workflows can call it, or share the app as a link with a PIN and an expiry. The page runs in a sandbox and cannot reach Palacio; publish only apps you trust.
 
 ### And the rest
 
@@ -63,16 +63,6 @@ Ask for a small tool and an agent builds it with its own page, actions and datab
 | **Your other apps** | Sign in to the ones you choose through Composio. Agents reach only those. |
 | **Your notes** | Agents read and search your Obsidian vault, and ask before they change a note. |
 | **More tools** | Connect any MCP server, sign in if it needs it, and choose who may use it. |
-
-## Next: v1.12.0
-
-Not out yet.
-
-- Agents can call a live app as a tool, once you switch an action on
-- Live apps can use your connected tools and start workflows, after you approve what a version asks for
-- A **Live app** step in workflows
-- Share a live app as a link, with an optional PIN and expiry
-- A bar in the app and `palacio update` install new releases, and roll back one that does not start
 
 ## Every agent gets a face
 
@@ -166,9 +156,9 @@ palacio update --check  # only look
 palacio update --yes    # install without asking
 ```
 
-`palacio update` comes with v1.12.0, the next release, together with an **Install** button in the app. It installs only a release signed by the publisher: it tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
+`palacio update` and the **Install** button in the app come with v1.12.0. They install only a release signed by the publisher: Palacio tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
 
-On v1.11.1, run the install command again. It backs up the database first and keeps your data.
+On v1.11.1 and older, run the install command again. It backs up the database first and keeps your data.
 
 ## Commands
 
@@ -274,7 +264,7 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
-| **v1.12.0** | not out yet | Live apps for agents, workflows and share links; updates from the app and terminal |
+| **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app and terminal |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
 | v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
