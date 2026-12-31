@@ -204,11 +204,11 @@ jobs:
           fi
           notes="$RUNNER_TEMP/notes.md"
           mv notes.md "$notes"
-          printf '\nEarly Access BETA. Linux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
+          printf '\nLinux (glibc 2.35 or newer, such as Ubuntu 22.04 or Debian 12) and macOS. The Windows programs are experimental.\n' >>"$notes"
           sha256sum -- * >SHA256SUMS
           sign
           draft=--draft
           # A platform that failed leaves the release a draft, for a person to look at.
           [ "$PUBLISH" = true ] && [ "$BUILT" = success ] && draft=--latest
-          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version (Early Access BETA)" \
+          gh release create "v$version" --repo "$REPO" "$draft" --title "Palacio v$version" \
             --notes-file "$notes" ./*
