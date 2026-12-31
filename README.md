@@ -40,6 +40,10 @@ When your browser is out of reach, Palacio can run one of its own. Sign in to yo
 
 <img src="assets/readme-browser.webp" alt="An agent at a checkout page asks before it pays 48 dollars, beside the four rules." width="100%">
 
+### Apps your agents build
+
+Ask for a small tool and an agent builds it with its own page, actions and database. It stays a draft until you publish it, and it opens from the Library. The page runs in a sandbox and cannot reach Palacio; publish only apps you trust.
+
 ### And the rest
 
 | | |
@@ -51,11 +55,24 @@ When your browser is out of reach, Palacio can run one of its own. Sign in to yo
 | **Secrets** | An agent can use a key in a command without the AI model seeing it. |
 | **Memory** | Agents keep facts for themselves or the team, and start each job with the ones that fit. Connect an embedding service for semantic search. |
 | **Library** | Everything your agents make, with every version and what changed. |
+| **Search** | Web search through SearXNG on your computer, or Brave, Tavily, Serper or Exa with your key. |
+| **Sharing** | Ask in chat for a link to a task, chat, document or workflow, with a PIN or an end date if you want one. |
+| **Files** | Drop or paste them on any chat or task. Pick a fallback model for agents whose model cannot read images. |
 | **On the side** | Ask with `/btw` while an agent is busy. The work carries on. |
 | **Pictures and video** | Agents make them on your Higgsfield account. Each one waits for your approval, with the estimated credits. |
 | **Your other apps** | Sign in to the ones you choose through Composio. Agents reach only those. |
 | **Your notes** | Agents read and search your Obsidian vault, and ask before they change a note. |
 | **More tools** | Connect any MCP server, sign in if it needs it, and choose who may use it. |
+
+## Next: v1.12.0
+
+Not out yet.
+
+- Agents can call a live app as a tool, once you switch an action on
+- Live apps can use your connected tools and start workflows, after you approve what a version asks for
+- A **Live app** step in workflows
+- Share a live app as a link, with an optional PIN and expiry
+- A bar in the app and `palacio update` install new releases, and roll back one that does not start
 
 ## Every agent gets a face
 
@@ -257,6 +274,7 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
+| **v1.12.0** | not out yet | Live apps for agents, workflows and share links; updates from the app and terminal |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
 | v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
