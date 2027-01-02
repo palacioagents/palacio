@@ -1,5 +1,3 @@
-Happy New Year 2027 guys, and Fuck with New Year New Me.  Just do Something la lmao. - AM class of 1999
-
 <p align="center">
   <a href="https://palacioagents.work/"><img src="assets/readme-hero.webp" alt="For the creator, the developer, the researcher and the innovator. And most of all, you." width="880"></a>
 </p>
@@ -279,6 +277,8 @@ No. Palacio is closed source. The license covers one person, including paid work
 </details>
 
 ## Releases
+
+Happy New Year 2027 guys, and Fuck with New Year New Me.  Just do Something la lmao. - AM class of 1999
 
 | Version | Date | |
 | --- | --- | --- |
