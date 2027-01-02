@@ -1,3 +1,5 @@
+Happy New Year 2027 guys, and Fuck with New Year New Me.  Just do Something la lmao. - AM class of 1999
+
 <p align="center">
   <a href="https://palacioagents.work/"><img src="assets/readme-hero.webp" alt="For the creator, the developer, the researcher and the innovator. And most of all, you." width="880"></a>
 </p>
@@ -280,7 +282,7 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
-| **v1.13.0** | 2027-01-02 | Oh My Pi, jcode and DeepSeek Harness, headless Chromium, search fallbacks, run limits, task review and acceptance ([full list](https://github.com/palacioagents/palacio/releases/tag/v1.13.0)) |
+| **v1.13.0** | 2027-01-02 | Oh My Pi, jcode and DeepSeek Harness, headless Chromium, search fallbacks, run limits, task review and acceptance, better performance and a memory gate fix ([full list](https://github.com/palacioagents/palacio/releases/tag/v1.13.0)) |
 | **v1.12.1** | 2026-12-31 | `palacio update` installs new releases from the terminal |
 | **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
