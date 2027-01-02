@@ -172,6 +172,8 @@ palacio update --yes    # install without asking
 
 `palacio update` comes with v1.12.1, and the **Install** button in the app with v1.12.0. Both install only a release signed by the publisher: Palacio tries the new version on a copy of your data, backs up the program and database, swaps them, and puts the old ones back if the new version does not start.
 
+From v1.14.0, a new release shows when you open Palacio and within 5 minutes while it is on screen, and **Settings → About & licenses → Check for updates** asks at once.
+
 On older versions, run the install command again. It backs up the database first and keeps your data.
 
 ## Commands
@@ -280,17 +282,18 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
+| **v1.14.0** | 2027-01-02 | Check for updates on demand, new releases seen within 5 minutes, embedding models picked from a list ([full list](https://github.com/palacioagents/palacio/releases/tag/v1.14.0)) |
 | **v1.13.0** | 2027-01-02 | Happy New Year 2027 guys, and Fuck with New Year New Me.  Just do Something la lmao. - AM class of 1999<br><br>Oh My Pi, jcode and DeepSeek Harness, headless Chromium, search fallbacks, run limits, task review and acceptance, better performance and a memory gate fix ([full list](https://github.com/palacioagents/palacio/releases/tag/v1.13.0)) |
 | **v1.12.1** | 2026-12-31 | `palacio update` installs new releases from the terminal |
 | **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
-| v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
 
 <details><summary>Earlier versions</summary>
 
 | Version | Date | |
 | --- | --- | --- |
+| v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
 | v1.9.0 | 2026-12-30 | Web search with Brave, Tavily, Serper or Exa |
 | v1.8.0 | 2026-12-30 | Image models and a fallback, and one hour for a chat turn |
 | v1.7.0 | 2026-12-29 | Drop files anywhere, and OpenCode and Hermes Agent runs work |
