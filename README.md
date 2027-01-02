@@ -22,7 +22,7 @@ You ask for a newsletter. Chief splits the work, Writer drafts it, Checker finds
 
 ### Tasks that can be sent back
 
-Give a task an owner, a reviewer and the things it has to wait for. Agents answer comments on it. A run that fails marks the task blocked, with the reason.
+Give a task an owner, a reviewer and the things it has to wait for. A new task is reviewed by the assignee's manager unless you choose otherwise, and its acceptance is kept apart from whether the work finished. A waiting task names what blocks it. Agents answer comments on it. A run that fails marks the task blocked, with the reason.
 
 <img src="assets/readme-board.webp" alt="A task board with four columns: to do, in progress, in review and done." width="100%">
 
@@ -36,7 +36,7 @@ Put a trigger, agents, conditions and your own approval on a canvas. Start it on
 
 Link the Chromium or Firefox browser you already use and choose which agents may work in it. Paying, sending, deleting and typing a password each have a rule: allow, ask or block. They ask by default. You can watch the tab live, and when you touch the page the agent waits.
 
-When your browser is out of reach, Palacio can run one of its own. Sign in to your sites once, watch beside the chat, and take over from your phone when a page needs you. No agent may use it until you allow it.
+When your browser is out of reach, Palacio can run one of its own. Sign in to your sites once, watch beside the chat, and take over from your phone when a page needs you. No agent may use it until you allow it. Agents can also use a headless browser, Chromium or Obscura, which you install and pick in the app.
 
 <img src="assets/readme-browser.webp" alt="An agent at a checkout page asks before it pays 48 dollars, beside the four rules." width="100%">
 
@@ -51,11 +51,12 @@ Ask for a small tool and an agent builds it with its own page, actions and datab
 | **Teamwork** | Each agent has its own role, instructions, memory and AI model. They call each other in, and stop after six turns in a row without a person. |
 | **WhatsApp** | Message your agents in private chats and groups, with voice notes, photos and files. You prove your number with a code. Only numbers you allow are heard. |
 | **Limits** | Files, network, keys and time, set per agent. One set for your orders, one for everyone else's. Presets: Open, Workspace, Locked. |
+| **Run limits** | How many runs work and start at once, and how much memory to keep free. No restart needed. |
 | **Budgets** | A spending limit for an agent or a project, with a warning before it and a stop at it. |
 | **Secrets** | An agent can use a key in a command without the AI model seeing it. |
 | **Memory** | Agents keep facts for themselves or the team, and start each job with the ones that fit. Connect an embedding service for semantic search. |
 | **Library** | Everything your agents make, with every version and what changed. |
-| **Search** | Web search through SearXNG on your computer, or Brave, Tavily, Serper or Exa with your key. |
+| **Search** | Web search through SearXNG on your computer, or Brave, Tavily, Serper or Exa with your key. Add fallbacks, asked in order or all at once. |
 | **Sharing** | Ask in chat for a link to a task, chat, document or workflow, with a PIN or an end date if you want one. |
 | **Files** | Drop or paste them on any chat or task. Pick a fallback model for agents whose model cannot read images. |
 | **On the side** | Ask with `/btw` while an agent is busy. The work carries on. |
@@ -90,7 +91,7 @@ Palacio is one Rust program: the app, the server and **Mozo**, its own agent eng
 
 Measured on Linux x86_64 with v1.11.1. The four agents held short conversations with a stand-in model on the same computer; long ones use more. Commands the agents run, a browser and a search engine are separate programs and are not counted.
 
-Mozo runs on any provider that speaks the OpenAI format, including one you host. Claude Code, Codex, Antigravity, OpenCode and Hermes can join the same team and share its tasks, chats and handoffs.
+Mozo runs on any provider that speaks the OpenAI format, including one you host. Claude Code, Codex, Antigravity, OpenCode, Hermes, Oh My Pi, jcode and DeepSeek Harness can join the same team and share its tasks, chats and handoffs.
 
 ## Install
 
@@ -110,7 +111,7 @@ There is no database server, Node.js or Python to set up. The database is SQLite
 curl -fsSL https://palacioagents.work/install.sh | sh
 ```
 
-The script downloads the latest release, checks it against `SHA256SUMS` and runs `palacio install`. That asks which port to use (only when 3210 is taken) and who should reach it, and writes nothing until you say yes. It puts the program in `~/.local/bin/palacio`, keeps your data in `~/.palacio`, adds a service (systemd user unit on Linux, LaunchAgent on macOS), starts it and prints the link that creates your account.
+The script downloads the latest release, checks it against `SHA256SUMS` and runs `palacio install`. That asks which port to use (only when 3210 is taken) and who should reach it, and writes nothing until you say yes. On Linux it also installs and tests bubblewrap for the sandbox. It puts the program in `~/.local/bin/palacio`, keeps your data in `~/.palacio`, adds a service (systemd user unit on Linux, LaunchAgent on macOS), starts it and prints the link that creates your account.
 
 To pass options through the script:
 
@@ -123,6 +124,7 @@ curl -fsSL https://palacioagents.work/install.sh | sh -s -- --port 4000 --extern
 | `--yes` | Accepts the license and asks nothing |
 | `--port <port>` | The port to listen on. Default: 3210, or a free one |
 | `--external-url <url>` | The public HTTPS address, when a proxy or domain sits in front |
+| `--no-sandbox-setup` | Skips the sandbox setup (Linux) |
 | `--no-service` | No service file |
 | `--no-start` | Writes the service file without starting it |
 
@@ -182,6 +184,8 @@ On older versions, run the install command again. It backs up the database first
 | `palacio doctor` | Check health, version, database, setup and your session |
 | `palacio status` | Public health status |
 | `palacio version` | The installed version |
+| `palacio restart` | Restart the server. Turns it had to cancel start again |
+| `palacio sandbox` | Set up and test the sandbox (Linux) |
 | `palacio backup --dest <file>` | Back up the database while Palacio runs |
 | `palacio browser install` | Download the headless browser agents use |
 | `palacio search install` | Install SearXNG, a search provider you host yourself |
@@ -224,7 +228,7 @@ Logs: `journalctl --user -u palacio` on Linux, `~/.palacio/palacio.log` on macOS
 
 ## Open it from your phone or another computer
 
-Palacio listens on `127.0.0.1` only. Keep it there, put something that speaks HTTPS in front, and tell Palacio the address people use (`--external-url` at install, or `external_url` in `config.toml`).
+Palacio listens on `127.0.0.1` only. Keep it there, put something that speaks HTTPS in front, and tell Palacio the address people use (`--external-url` at install, or `external_url` in `config.toml`), or set it in **Settings → General**, which applies at once.
 
 With [Tailscale](https://tailscale.com), no domain needed:
 
@@ -276,17 +280,18 @@ No. Palacio is closed source. The license covers one person, including paid work
 
 | Version | Date | |
 | --- | --- | --- |
+| **v1.13.0** | 2027-01-02 | Oh My Pi, jcode and DeepSeek Harness, headless Chromium, search fallbacks, run limits, task review and acceptance ([full list](https://github.com/palacioagents/palacio/releases/tag/v1.13.0)) |
 | **v1.12.1** | 2026-12-31 | `palacio update` installs new releases from the terminal |
 | **v1.12.0** | 2026-12-31 | Live apps for agents, workflows and share links; updates from the app |
 | **v1.11.1** | 2026-12-31 | The first public download, for Linux, macOS and Windows |
 | v1.11.0 | 2026-12-30 | Live Apps: small apps your agents build, each in a sandbox |
 | v1.10.0 | 2026-12-30 | Ask an agent to share your work, and choose who may edit it over WhatsApp |
-| v1.9.0 | 2026-12-30 | Web search with Brave, Tavily, Serper or Exa |
 
 <details><summary>Earlier versions</summary>
 
 | Version | Date | |
 | --- | --- | --- |
+| v1.9.0 | 2026-12-30 | Web search with Brave, Tavily, Serper or Exa |
 | v1.8.0 | 2026-12-30 | Image models and a fallback, and one hour for a chat turn |
 | v1.7.0 | 2026-12-29 | Drop files anywhere, and OpenCode and Hermes Agent runs work |
 | v1.6.0 | 2026-12-29 | Built-in or Built-in + Embedding memory search, with a smoke test for the service you connect |
